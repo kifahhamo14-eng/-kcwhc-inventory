@@ -1159,7 +1159,7 @@
     <div class="channels" id="salesChannelButtons"></div>
     <div id="channelPriorityPanel"></div>
     <div class="sectionTitle"><span>📦 Products (<span id="productCount">0</span>)</span><button id="addTopBtn" class="hidden" onclick="go('add')" style="border:1px solid #e8c354;background:#075b46;color:#fff;border-radius:9px;padding:7px 10px;font-size:9px">＋ Add Product</button></div>
-    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:9px 0"><button class="goldbtn" onclick="kcOpenLabelSheetPicker()" style="padding:10px 13px">▥ Print 16-Label Sheets</button><button class="goldbtn" onclick="kcOpenCatalogStudio()" style="padding:10px 13px">▤ Create Catalog</button><button class="goldbtn" onclick="kcOpenCatalogStudio()" style="padding:10px 13px">▤ Product Catalog</button><span id="kcLabelPickerCount" style="font-size:11px;font-weight:700">0 products / 0 labels</span></div>
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:9px 0"><button class="goldbtn" onclick="kcOpenLabelSheetPicker()" style="padding:10px 13px">▥ Print Barcode Sheets</button><button class="goldbtn" onclick="kcOpenCatalogStudio()" style="padding:10px 13px">▤ Create Catalog</button><button class="goldbtn" onclick="kcOpenCatalogStudio()" style="padding:10px 13px">▤ Product Catalog</button><span id="kcLabelPickerCount" style="font-size:11px;font-weight:700">0 products / 0 labels</span></div>
     <div id="products" class="products"><div class="loading">Loading inventory…</div></div>
    </div>
   </div>
@@ -2411,10 +2411,11 @@ function printProductLabel(id){
   if(!Number.isInteger(count)||count<1||count>500){toast('Enter 1 to 500 whole labels.');return;}
   printKCWHCLabelSheet(Array(count).fill(p));
 }
-function printKCWHCLabelSheet(items){
-  const COLS=2, ROWS=8, PER_SHEET=16;
+function printKCWHCLabelSheet(items,mode=1){
+  const dual=Number(mode)===2;
+  const COLS=dual?4:2, ROWS=8, PER_SHEET=COLS*ROWS;
   const SHEET_WIDTH_CM=21, SHEET_HEIGHT_CM=29.7, TOP_GAP_CM=0.9;
-  const LABEL_W_CM=10.5, LABEL_H_CM=3.5;
+  const LABEL_W_CM=dual?5.25:10.5, LABEL_H_CM=3.5;
 
   if(!items.length){toast("Select at least one product label");return;}
   const pages=Math.ceil(items.length/PER_SHEET);
@@ -2427,11 +2428,11 @@ function printKCWHCLabelSheet(items){
       const itemIndex=startIndex+slot;
       if(itemIndex<endIndex){
         const p=items[itemIndex],code=String(p.barcode||'');
-        const svg=ean13Svg(code);
+        const svg=dual?ean13Svg(code).replace('viewBox="0 0 226 74"','viewBox="-4 0 230 74"'):ean13Svg(code);
         const colorText=String(p.color||'—');
         const priceText=Number(p.selling_price||0).toFixed(2);
         cells+=`
-          <section class="label">
+          <section class="label${dual?' dual'+(slot%2===0?' cut':''):''}">
             <div class="label-content">
               <div class="name">${productNameWithLogo(p.name,'print')}</div>
               <div class="topline">
@@ -2474,6 +2475,13 @@ function printKCWHCLabelSheet(items){
     .barcode svg{width:8.6cm!important;max-width:100%!important;height:1.10cm!important;display:block}
     .digits{text-align:center;font:7.2pt monospace;letter-spacing:.04cm;line-height:1;margin-top:-.01cm}
     .missing{font-size:7pt;text-align:center;padding:.12cm;border:1px dashed #999;width:100%}
+    .label.dual{padding:.12cm .16cm .08cm}
+    .label.dual.cut{border-right:.15mm dashed #aaa}
+    .dual .name{font-size:8pt}
+    .dual .meta{font-size:7pt}
+    .dual .barcode{height:1.55cm;margin:.05cm auto 0}
+    .dual .barcode svg{width:4.8cm!important;height:1.55cm!important}
+    .dual .digits{font-size:7pt;letter-spacing:.015cm}
     .toolbar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#f3f3f3;padding:10px;text-align:center;border-top:1px solid #ccc}
     .toolbar button{padding:10px 16px;font-weight:800;border:1px solid #888;border-radius:8px;background:#fff}
     .summary{font-size:11px;font-weight:700;margin-top:6px}
@@ -2483,7 +2491,7 @@ function printKCWHCLabelSheet(items){
     ${sheets}
     <div class="toolbar">
       <button onclick="window.print()">Print ${items.length} Label${items.length===1?'':'s'}</button>
-      <div class="summary">2 across × 8 down • 16 labels per sheet • 0.9 cm top gap • Scale: 100%</div>
+      <div class="summary">${COLS} across × 8 down • ${PER_SHEET} barcodes / 16 physical stickers per sheet • 0.9 cm top gap • Scale: 100%</div>
     </div>
   
 </body></html>`);
@@ -2507,11 +2515,12 @@ function kcOpenLabelSheetPicker(){
  if(!modal){modal=document.createElement('div');modal.id='kcLabelSheetModal';document.body.appendChild(modal)}
  modal.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.72);display:flex;justify-content:center;align-items:center;padding:12px';
  modal.innerHTML=`<div class="kc-lp-panel">
- <div class="kc-lp-heading"><h2>Print a 16-label sheet</h2><button class="kc-lp-exit" onclick="kcCloseLabelSheetPicker()" aria-label="Close">×</button></div>
+ <div class="kc-lp-heading"><h2>Print barcode sheets</h2><button class="kc-lp-exit" onclick="kcCloseLabelSheetPicker()" aria-label="Close">×</button></div>
  <p class="kc-lp-description">Choose products and quantities • A4 paper • 2 columns × 8 rows. Pictures appear here, never on printed labels.</p>
+ <label for="kcLabelMode" style="display:block;font-weight:800;margin:8px 0 5px">Barcodes per sticker</label><select id="kcLabelMode" onchange="kcUpdateLabelLayout()" style="width:100%;padding:10px;border:1px solid #d8c58b;border-radius:10px;background:white;color:#174937;font-size:16px;margin-bottom:8px"><option value="1">1 barcode per sticker — 16 per sheet</option><option value="2">2 barcodes per sticker — 32 per sheet</option></select><p id="kcLabelModeHint" style="font-size:12px;margin:0 0 10px;color:#64736b">Copies are individual barcodes.</p>
  <input id="kcLabelSearch" oninput="kcRenderLabelPickerList()" placeholder="Search products or barcode…" aria-label="Search products">
  <div class="kc-lp-metrics"><div class="kc-lp-metric"><b id="kcLpProducts">0</b><small>Products</small></div><div class="kc-lp-metric"><b id="kcLpLabels">0</b><small>Labels</small></div><div class="kc-lp-metric"><b id="kcLpSheets">0</b><small>Sheets</small></div><div class="kc-lp-metric"><b id="kcLpUnused">0</b><small>Empty spaces</small></div></div>
- <div class="kc-lp-progressline"><span id="kcLpProgressText">0 / 16 labels on current sheet</span><span>16 per sheet</span></div><div class="kc-lp-track"><span id="kcLpFill"></span></div>
+ <div class="kc-lp-progressline"><span id="kcLpProgressText">0 / 16 labels on current sheet</span><span id="kcLpCapacity">16 per sheet</span></div><div class="kc-lp-track"><span id="kcLpFill"></span></div>
  <div id="kcLabelFilters"></div>
  <div id="kcLabelList" class="kc-lp-list"></div>
  <div class="kc-lp-footer"><div id="kcLabelTotals"></div><div class="kc-lp-actions"><button onclick="kcPrintSelectedLabels()">Preview & Print Sheets</button><button onclick="kcClearLabelPicks();kcRenderLabelPickerList()">Clear</button><button onclick="kcCloseLabelSheetPicker()">Close</button></div></div>
@@ -2520,6 +2529,8 @@ function kcOpenLabelSheetPicker(){
  window.kcLabelCat='All';window.kcLabelColor='All';window.kcLabelOnlySelected=false;window.kcLabelOnlyRecent=false;
  kcLabelBuildFilters();kcRenderLabelPickerList();
 }
+function kcLabelMode(){return Number(document.getElementById('kcLabelMode')?.value)===2?2:1;}
+function kcUpdateLabelLayout(){const hint=document.getElementById('kcLabelModeHint');if(hint)hint.textContent=kcLabelMode()===2?'Each sticker holds two independently selected barcode copies. Choose two copies of one product or select different products. An odd final copy leaves the other half empty.':'Copies are individual barcodes.';kcRenderLabelPickerList();}
 function kcCloseLabelSheetPicker(){const el=document.getElementById('kcLabelSheetModal');if(el)el.style.display='none';}
 function kcLabelZoom(src){const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;background:#061e19ed;z-index:1000001;display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out';const pic=document.createElement('img');pic.src=src;pic.style.cssText='max-width:95vw;max-height:85vh;object-fit:contain;background:white;border-radius:12px';overlay.appendChild(pic);overlay.onclick=()=>overlay.remove();document.body.appendChild(overlay)}
 function kcLabelCategoryName(v){
@@ -2555,11 +2566,12 @@ function kcRenderLabelPickerList(){
  </div>`;
  }).join('')||'<div style="padding:25px;text-align:center;color:#6a786d">No matching products.</div>';
  let total=0;for(const v of kcLabelSelection.values())total+=Number(v)||0;
- const sheets=Math.ceil(total/16),spare=sheets*16-total,position=total?((total-1)%16+1):0;
+ const mode=kcLabelMode(),capacity=16*mode;
+ const sheets=Math.ceil(total/capacity),spare=sheets*capacity-total,position=total?((total-1)%capacity+1):0;
  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v};
- set('kcLpProducts',kcLabelSelection.size);set('kcLpLabels',total);set('kcLpSheets',sheets);set('kcLpUnused',spare);set('kcLpProgressText',position+' / 16 labels on current sheet');
- const fill=document.getElementById('kcLpFill');if(fill)fill.style.width=(position/16*100)+'%';
- const totals=document.getElementById('kcLabelTotals');if(totals)totals.textContent=kcLabelSelection.size+' products • '+total+' labels • '+sheets+' sheet(s) • '+spare+' unused positions';
+ set('kcLpProducts',kcLabelSelection.size);set('kcLpLabels',total);set('kcLpSheets',sheets);set('kcLpUnused',spare);set('kcLpProgressText',position+' / '+capacity+' barcodes on current sheet');set('kcLpCapacity',capacity+' per sheet');
+ const fill=document.getElementById('kcLpFill');if(fill)fill.style.width=(position/capacity*100)+'%';
+ const totals=document.getElementById('kcLabelTotals');if(totals)totals.textContent=kcLabelSelection.size+' products • '+total+' labels • '+sheets+' sheet(s) • '+spare+' unused barcode positions • '+Math.ceil(total/mode)+' physical stickers';
  kcUpdateLabelPickStatus();
  const sel=document.querySelector('#kcLabelFilters [data-kind="selected"]');if(sel)sel.textContent='✓ Selected ('+kcLabelSelection.size+')';
 }
@@ -2570,7 +2582,7 @@ function kcPrintSelectedLabels(){
  if(!items.length){toast('Select at least one product.');return}
  if(items.length>1000){toast('Select 1000 labels or fewer per print job.');return}
  window.kcLabelRecent=[...new Set([...items.map(p=>String(p.id)),...(window.kcLabelRecent||[])])].slice(0,100);try{localStorage.setItem('kcLabelRecent',JSON.stringify(window.kcLabelRecent))}catch(e){}
- printKCWHCLabelSheet(items);
+ printKCWHCLabelSheet(items,kcLabelMode());
 }
 
 async function saveProduct(id){
