@@ -2430,13 +2430,13 @@ function printKCWHCLabelSheet(items,mode=1,showColor=true){
       if(itemIndex<endIndex){
         const p=items[itemIndex],code=String(p.barcode||'');
         const svg=copies>1?ean13Svg(code).replace('viewBox="0 0 226 74"','viewBox="-4 0 230 74"'):ean13Svg(code);
-        const colorText=String(p.color||'—');
+        const colorText=String(p.color??'').trim();
         const priceText=Number(p.selling_price||0).toFixed(2);
         cells+=`
           <section class="label${copies>1?' '+(triple?'triple':'dual')+(slot%copies<copies-1?' cut':''):''}">
             <div class="label-content">
               <div class="name">${productNameWithLogo(p.name,'print')}</div>
-              ${(!triple||showColor)?`<div class="topline"><div class="meta"><b>Color:</b> ${esc(colorText)}</div></div>`:''}
+              ${(showColor&&colorText&&!/^[—–-]+$/.test(colorText))?`<div class="topline"><div class="meta"><b>Color:</b> ${esc(colorText)}</div></div>`:''}
               <div class="meta"><b>Price:</b> ₪${priceText}</div>
               <div class="barcode">${svg||'<div class="missing">Barcode unavailable</div>'}</div>
               <div class="digits">${esc(code)}</div>
@@ -2523,7 +2523,7 @@ function kcOpenLabelSheetPicker(){
  <div class="kc-lp-heading"><h2>Print barcode sheets</h2><button class="kc-lp-exit" onclick="kcCloseLabelSheetPicker()" aria-label="Close">×</button></div>
  <p class="kc-lp-description">Choose products and quantities • A4 paper • 2 columns × 8 rows. Pictures appear here, never on printed labels.</p>
  <label for="kcLabelMode" style="display:block;font-weight:800;margin:8px 0 5px">Barcodes per sticker</label><select id="kcLabelMode" onchange="kcUpdateLabelLayout()" style="width:100%;padding:10px;border:1px solid #d8c58b;border-radius:10px;background:white;color:#174937;font-size:16px;margin-bottom:8px"><option value="1">1 barcode per sticker — 16 per sheet</option><option value="2">2 barcodes per sticker — 32 per sheet</option><option value="3">3 barcodes per sticker — 48 per sheet</option></select><p id="kcLabelModeHint" style="font-size:12px;margin:0 0 10px;color:#64736b">Copies are individual barcodes.</p>
- <label id="kcLabelColorOption" hidden style="margin:0 0 10px;font-size:13px;font-weight:700;align-items:center;gap:8px"><input id="kcLabelShowColor" type="checkbox" checked style="width:auto;margin:0"> Show product color on sticker</label>
+ <label id="kcLabelColorOption" style="display:flex;margin:0 0 10px;font-size:13px;font-weight:700;align-items:center;gap:8px"><input id="kcLabelShowColor" type="checkbox" checked style="width:auto;margin:0"> Show product color on sticker</label>
  <input id="kcLabelSearch" oninput="kcRenderLabelPickerList()" placeholder="Search products or barcode…" aria-label="Search products">
  <div class="kc-lp-metrics"><div class="kc-lp-metric"><b id="kcLpProducts">0</b><small>Products</small></div><div class="kc-lp-metric"><b id="kcLpLabels">0</b><small>Labels</small></div><div class="kc-lp-metric"><b id="kcLpSheets">0</b><small>Sheets</small></div><div class="kc-lp-metric"><b id="kcLpUnused">0</b><small>Empty spaces</small></div></div>
  <div class="kc-lp-progressline"><span id="kcLpProgressText">0 / 16 labels on current sheet</span><span id="kcLpCapacity">16 per sheet</span></div><div class="kc-lp-track"><span id="kcLpFill"></span></div>
@@ -2536,7 +2536,7 @@ function kcOpenLabelSheetPicker(){
  kcLabelBuildFilters();kcRenderLabelPickerList();
 }
 function kcLabelMode(){const mode=Number(document.getElementById('kcLabelMode')?.value);return [2,3].includes(mode)?mode:1;}
-function kcUpdateLabelLayout(){const opt=document.getElementById('kcLabelColorOption');if(opt){opt.hidden=kcLabelMode()!==3;opt.style.display=opt.hidden?'none':'flex';}const hint=document.getElementById('kcLabelModeHint');if(hint)hint.textContent=kcLabelMode()===3?'Each sticker holds three independently selected barcode copies. Choose three copies of one product or different products. Unfilled positions stay blank. Test scan at 100% scale before bulk printing.':kcLabelMode()===2?'Each sticker holds two independently selected barcode copies. Choose two copies of one product or select different products. An odd final copy leaves the other half empty.':'Copies are individual barcodes.';kcRenderLabelPickerList();}
+function kcUpdateLabelLayout(){const opt=document.getElementById('kcLabelColorOption');if(opt){opt.hidden=false;opt.style.display='flex';}const hint=document.getElementById('kcLabelModeHint');if(hint)hint.textContent=kcLabelMode()===3?'Each sticker holds three independently selected barcode copies. Choose three copies of one product or different products. Unfilled positions stay blank. Test scan at 100% scale before bulk printing.':kcLabelMode()===2?'Each sticker holds two independently selected barcode copies. Choose two copies of one product or select different products. An odd final copy leaves the other half empty.':'Copies are individual barcodes.';kcRenderLabelPickerList();}
 function kcCloseLabelSheetPicker(){const el=document.getElementById('kcLabelSheetModal');if(el)el.style.display='none';}
 function kcLabelZoom(src){const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;background:#061e19ed;z-index:1000001;display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out';const pic=document.createElement('img');pic.src=src;pic.style.cssText='max-width:95vw;max-height:85vh;object-fit:contain;background:white;border-radius:12px';overlay.appendChild(pic);overlay.onclick=()=>overlay.remove();document.body.appendChild(overlay)}
 function kcLabelCategoryName(v){
